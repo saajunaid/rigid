@@ -251,6 +251,8 @@ table.t{width:100%;border-collapse:collapse;margin-top:14px}
 .rb{display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px;align-items:start}
 .scroll{overflow-x:auto}
 .lmap{height:min(62vh,560px);border-radius:16px;overflow:hidden;position:relative;background:#2B2A22}
+.xring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px dashed rgba(255,255,255,.9);border-radius:50%;z-index:450;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.xring span{position:absolute;left:50%;top:-30px;transform:translateX(-50%);background:#17150F;color:#D4EE3A;font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;white-space:nowrap}
 .lmap-msg{position:absolute;inset:0;display:grid;place-items:center;color:#EFEADC;z-index:500;padding:24px;text-align:center;font-weight:600}
 .findbar{display:flex;gap:10px}
 .emap{height:min(66vh,600px);background:#2B2A22}
@@ -487,6 +489,8 @@ function initLive(){
   const o=L.imageOverlay(exportURL([sw.x,sw.y,ne.x,ne.y],Math.min(2000,sz.x),Math.min(2000,sz.y)),b,{opacity:1}).addTo(LMAP);
   o.on('load',()=>{if(LOVER&&LOVER!==o)LMAP.removeLayer(LOVER);LOVER=o;if(msg.isConnected)msg.remove()})};
  LMAP.on('moveend',sharp);sharp();
+ const ring=document.createElement('div');ring.className='xring';ring.innerHTML='<span>House here</span>';el.appendChild(ring);
+ const fit=()=>{if(!LMAP)return;const z=LMAP.getZoom(),mpx=156543.03*Math.cos(LMAP.getCenter().lat*Math.PI/180)/2**z,d=Math.round(2*AI_NEAR/mpx);ring.style.width=ring.style.height=d+'px';ring.style.display=d>24&&d<LMAP.getSize().y*1.4?'':'none'};LMAP.on('zoomend',fit);fit();
 }
 async function geocode(q){
  const tries=[`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`];
@@ -498,7 +502,7 @@ async function findAddr(q){
  toast('Searching…');const ll=await geocode(q);
  if(ll==='down'){toast('Address search is not answering. Pan and zoom the map to the property instead.');return}
  if(!ll){toast('Address not found. Try adding city and state.');return}
- LMAP.setView(ll,20);toast('Found it. Frame the lot, then tap "Use this view".');
+ LMAP.setView(ll,20);toast('Found it. Put the house inside the ring, then tap "Use this view".');
 }
 async function capture(){
  const j=job();if(!LMAP||!j)return;
@@ -553,14 +557,16 @@ function detectCrowns(rgb,nir,W,H,mpp){
  const crowns=[];seeds.forEach((s,i)=>{const r=Math.sqrt(area[i]/Math.PI),rm=r*mpp;if(rm<1.6)return;crowns.push({x:s[0],y:s[1],r:Math.round(r),rm})});
  return{crowns,mask};
 }
-function detectCanopy(j){
+const AI_NEAR=25,AI_WIDE=60; // metres around the address the tree finder searches (about 80 ft, then 200 ft)
+function detectCanopy(j,rad){
  const ld=src=>new Promise((res,rej)=>{if(!src){res(null);return}const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>src===j.img?rej():res(null);im.src=src});
  return Promise.all([ld(j.img),fetchNIR(j).then(ld)]).then(([im,ni])=>{
   const W=1200,H=780,cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});
   let nir=null;if(ni){cx.drawImage(ni,0,0,W,H);nir=cx.getImageData(0,0,W,H).data}
   cx.drawImage(im,0,0,W,H);const rgb=cx.getImageData(0,0,W,H).data,mpp=j.mpp||.3;
   const {crowns}=detectCrowns(rgb,nir,W,H,mpp);
-  return crowns.sort((a,b)=>b.rm-a.rm).slice(0,30).map((c,i)=>{const rm=Math.min(c.rm,9),crownFt=2*rm*3.281,dbh=Math.max(4,Math.min(60,Math.round(crownFt/1.7)));
+  rad=rad||AI_NEAR;const near=c=>Math.hypot(c.x-W/2,c.y-H/2)*mpp<=rad;
+  return crowns.filter(c=>c.rm>=2.2&&near(c)).sort((a,b)=>b.rm-a.rm).slice(0,15).map((c,i)=>{const rm=Math.min(c.rm,9),crownFt=2*rm*3.281,dbh=Math.max(4,Math.min(60,Math.round(crownFt/1.7)));
    return {x:c.x,y:c.y,r:Math.round(rm/mpp),dbh,ht:Math.min(95,Math.round(18+dbh*1.3)),species:'Unknown',conf:Math.min(92,Math.round((nir?62:52)+rm*3)),id:100+i}})});
 }
 
@@ -586,9 +592,10 @@ function initEstMap(j){
   m.on('click',()=>{if(draft)treeSheet(i)});
   m.on('dragend',()=>{const ll=m.getLatLng();t.lat=ll.lat;t.lng=ll.lng;[t.x,t.y]=toXY(j,ll.lat,ll.lng);save();render();toast(`Tree ${i+1} moved`)});
  });
+ if(draft&&S.ai&&S.ai.job===j.id){const[cl,cn]=toLL(j,600,390);L.circle([cl,cn],{radius:S.ai.rad||AI_NEAR,color:'#FFFFFF',weight:2,dashArray:'4 6',fill:false,interactive:false}).addTo(EMAP)}
  if(draft&&S.ai&&S.ai.job===j.id)S.ai.list.forEach((g,n)=>{const[la,ln]=toLL(j,g.x,g.y);
   const c=L.circle([la,ln],{radius:Math.max(1.5,g.r*(j.mpp||.3)),color:'#D4EE3A',weight:3,dashArray:'8 6',fillOpacity:.08}).addTo(EMAP);
-  c.bindTooltip(`${g.species} · ${g.conf}%`,{permanent:S.ai.list.length<=8,direction:'top',className:'gtip'});
+  c.bindTooltip(g.species==='Unknown'?'Possible tree':`${g.species} · ${g.conf}%`,{permanent:S.ai.list.length<=5,direction:'top',className:'gtip'});
   c.on('click',e=>{L.DomEvent.stopPropagation(e);S.ai.list.splice(n,1);treeSheet(null,g.x,g.y,{species:g.species,dbh:g.dbh,height:g.ht,ai:true,lat:la,lng:ln})})});
  if(draft)EMAP.on('click',e=>{const{lat,lng}=e.latlng;const[x,y]=toXY(j,lat,lng);const near=treesOf(j).find(g=>Math.hypot(g.x-x,g.y-y)<g.r);
   treeSheet(null,x,y,Object.assign({lat,lng},near?{species:near.species,dbh:near.dbh,height:near.ht}:{}))});
@@ -633,6 +640,7 @@ function vLeads(){
  const blank=S.leadNew||!S.leads.length;
  const newForm=`<div class="card"><h3 style="font-size:20px">New lead</h3><div class="sub" style="margin:2px 0 0">Took a call? Add them here. Leads from the web form land in this inbox on their own.</div>
    <div class="two"><div><label class="f" for="ln">Client name</label><input class="in" id="ln" autocomplete="off" placeholder="e.g. Maria Lopez"></div><div><label class="f" for="lp">Phone</label><input class="in" id="lp" type="tel" inputmode="tel" autocomplete="off" placeholder="(352) 555-0100"></div></div>
+   <label class="f" for="le">Email</label><input class="in" id="le" type="email" inputmode="email" autocomplete="off" placeholder="maria@example.com">
    <label class="f" for="la">Property</label><input class="in" id="la" autocomplete="off" placeholder="Street address, city, state">
    <label class="f" for="ls">Source</label><select class="in" id="ls">${['Phone call','Website','Google','Referral','Facebook','Yard sign'].map(x=>`<option>${x}</option>`).join('')}</select>
    <label class="f" for="lt">What they said</label><textarea class="in" id="lt" rows="3" placeholder="Which trees, what work, anything urgent"></textarea>
@@ -641,7 +649,8 @@ function vLeads(){
  <div class="split l2">
   <div class="card" style="padding:8px">${list.length?list.map((x,n)=>`<div class="leadrow ${x.lvl>=3?'haz':''}" style="animation-delay:${n*50}ms" ${x.storm?`data-storml="${x.id}"`:`data-lead="${x.id}"`}><div class="ic">${x.lvl>=3?'!':esc(x.name[0])}</div><div style="flex:1"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><b>${esc(x.name)}</b>${x.haz?`<span class="tag ${x.lvl>=3?'t-haz':'t-opt'}">${esc(x.haz)}</span>`:`<span class="tag t-draft">${esc(x.src)}</span>`}</div><div class="sub" style="margin:2px 0 0;font-size:13.5px">${esc(x.addr)} · ${esc(x.note)}</div></div></div>`).join(''):'<div class="empty" style="padding:16px">Inbox clear.</div>'}</div>
   ${l?`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 style="font-size:20px">${esc(l.name)}</h3><span class="tag t-draft">${esc(l.src)}</span></div>
-   <div class="two"><div><label class="f" for="ln">Client name</label><input class="in" id="ln" value="${esc(l.name)}"></div><div><label class="f" for="lp">Phone</label><input class="in" id="lp" value="${esc(l.phone||'')}"></div></div>
+   <div class="two"><div><label class="f" for="ln">Client name</label><input class="in" id="ln" value="${esc(l.name)}"></div><div><label class="f" for="lp">Phone</label><input class="in" id="lp" type="tel" inputmode="tel" value="${esc(l.phone||'')}"></div></div>
+   <label class="f" for="le">Email</label><input class="in" id="le" type="email" inputmode="email" value="${esc(l.email||'')}" placeholder="Add an email to send the proposal">
    <label class="f" for="la">Property</label><input class="in" id="la" value="${esc(l.addr)}">
    <label class="f" for="lt">What they said</label><textarea class="in" id="lt" rows="3">${esc(l.note)}</textarea>
    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap"><button class="btn vis" data-mkjob="${l.id}">${I.map.replace('width="22" height="22"','width="18" height="18"')} Start map estimate</button><button class="btn ghost" data-toast="Text sent: 'Hi ${esc(l.name.split(' ')[0])}, it's Sam from Sam's Tree Co. Can I swing by tomorrow at 10?'">${I.send} Text to book a visit</button></div></div>`:blank?newForm:'<div class="card empty">Pick a lead.</div>'}
@@ -656,7 +665,7 @@ function vEst(){
   <div class="mtools">${draft?`<button class="chip vis" data-ai>${I.spark} Find trees with AI</button><span class="chip">${live?'Tap to pin · drag to adjust':'Tap a tree to pin it'}</span>${live?`<button class="chip" data-gps>${ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>',16)} Pin where I'm standing</button>`:''}`:'<span class="chip">Locked: proposal sent</span>'}${j.img&&draft?'<button class="chip" data-changeprop>Change property</button>':''}<span class="chip" style="margin-left:auto">${j.img?'USGS NAIP aerial':'Rendered demo aerial'}</span></div>
   <div class="zoom"><button data-zoom="1" aria-label="Zoom in">+</button><button data-zoom="-1" aria-label="Zoom out">−</button></div>${live?'':j.img?`<div class="scale">~${Math.round(1200*j.mpp*3.281/(S.zoom||1))} ft across</div>`:'<div class="scale">50 ft<i></i></div>'}</div>
   <p class="note">${j.img?NAIP_CREDIT+'. Saved with the job so the crew can open it offline.':'Demo property: a rendered aerial image. Start a new estimate to use real USGS aerial imagery of any US address.'}</p></div>
-  <div>${S.ai&&S.ai.job===j.id&&S.ai.list.length?`<div class="ai-panel"><b style="display:flex;gap:8px;align-items:center;color:var(--vis)">${I.spark} ${S.ai.list.length} trees found</b><p>${j.img?'Size estimated from crown spread on the aerial. Set species and check each one on site.':'Species and size estimated from canopy shape and spread. Check each one on site.'}</p><div style="display:flex;gap:8px"><button class="btn vis sm" data-aiok>Add all ${S.ai.list.length}</button><button class="btn sm" style="background:#302C23" data-aino>Dismiss</button></div></div>`:''}
+  <div>${S.ai&&S.ai.job===j.id&&(S.ai.list.length||j.img)?`<div class="ai-panel"><b style="display:flex;gap:8px;align-items:center;color:var(--vis)">${I.spark} ${S.ai.list.length?S.ai.list.length+(S.ai.list.length>1?' trees':' tree')+' found':'No trees found'}${j.img?' within '+Math.round((S.ai.rad||AI_NEAR)*3.281/10)*10+' ft':''}</b><p>${j.img?'Searched inside the dashed ring around the address. Sizes come from crown spread on the aerial, which can be years old: tap a ring to keep it, and check each tree on site.':'Species and size estimated from canopy shape and spread. Check each one on site.'}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${S.ai.list.length?`<button class="btn vis sm" data-aiok>Add all ${S.ai.list.length}</button>`:''}${j.img&&(S.ai.rad||AI_NEAR)<AI_WIDE?'<button class="btn sm" style="background:#302C23" data-aiwide>Search wider</button>':''}<button class="btn sm" style="background:#302C23" data-aino>Dismiss</button></div></div>`:''}
   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Line items</h3><span class="sub" style="margin:0">${items.length} tree${items.length===1?'':'s'}</span></div>
    <div class="items">${items.length?items.map((t,i)=>`<div class="it" data-tree="${i}" style="animation-delay:${i*40}ms"><div class="num">${i+1}</div><div class="nfo"><b>${t.work} · ${t.species}</b><small>${t.dbh}" DBH · ${t.height} ft · ${t.health}</small><div style="display:flex;gap:6px;margin-top:4px">${t.ai?'<span class="tag t-ai">AI</span>':''}${t.optional?'<span class="tag t-opt">Option</span>':''}${t.note?'<span class="tag t-draft">Voice note</span>':''}</div></div><div class="price">${money(t.price)}</div></div>`).join(''):`<div class="empty">No trees yet. Tap <b>Find trees with AI</b> or tap a canopy on the map.</div>`}</div>
    <div class="total"><span>Total</span><span data-count="${tot}">${money(tot)}</span></div>
@@ -689,11 +698,11 @@ function treeSheet(i,x,y,preset){
  });
  v.addEventListener('change',()=>{sync();draw()});
 }
-function runAI(){
- const j=job();const box=document.getElementById('mapbox');if(!box)return;
+function runAI(wide){
+ const j=job();const rad=wide?AI_WIDE:AI_NEAR,ft=Math.round(rad*3.281/10)*10;const box=document.getElementById('mapbox');if(!box)return;
  if(j.img){if(!j.canRead){toast('This browser blocked reading the image. Tap trees to pin them.');return}
   const sc=document.createElement('div');sc.className='scan';box.appendChild(sc);toast('Scanning canopy…');const t0=Date.now();
-  detectCanopy(j).then(list=>{list=list.filter(g=>!j.trees.some(t=>Math.hypot(t.x-g.x,t.y-g.y)<Math.max(20,g.r)));j.det=list;setTimeout(()=>{sc.remove();S.ai={job:j.id,list};save();render();toast(list.length?list.length+' canopies found. Check each on site.':'No tree canopies found in this view')},Math.max(0,1600-(Date.now()-t0)))}).catch(()=>{sc.remove();toast('Could not read the image for AI. Tap trees to pin them.')});return}
+  detectCanopy(j,rad).then(list=>{list=list.filter(g=>!j.trees.some(t=>Math.hypot(t.x-g.x,t.y-g.y)<Math.max(20,g.r)));j.det=list;setTimeout(()=>{sc.remove();S.ai={job:j.id,list,rad};save();render();toast(list.length?`${list.length} possible tree${list.length>1?'s':''} within ${ft} ft of the address. Check each one.`:`No trees found within ${ft} ft of the address. Tap a tree to pin it.`)},Math.max(0,1600-(Date.now()-t0)))}).catch(()=>{sc.remove();toast('Could not read the image for AI. Tap trees to pin them.')});return}
  const sc=document.createElement('div');sc.className='scan';box.appendChild(sc);
  toast('Scanning canopy…');
  setTimeout(()=>{sc.remove();const list=TREES.filter(g=>!j.trees.some(t=>Math.hypot(t.x-g.x,t.y-g.y)<g.r)).map(g=>({...g,conf:CONF[(g.id-1)%CONF.length]}));S.ai={job:j.id,list};save();render();toast(list.length?list.length+' trees found':'No new trees found')},1650);
@@ -900,12 +909,12 @@ function initSig(){const c=document.getElementById('sig');if(!c)return;sigInk=fa
  c.onpointerdown=e=>{d=true;try{c.setPointerCapture(e.pointerId)}catch(_){}const[a,b]=p(e);x.beginPath();x.moveTo(a,b)};c.onpointermove=e=>{if(!d)return;const[a,b]=p(e);x.lineTo(a,b);x.stroke();sigInk=true};c.onpointerup=c.onpointercancel=()=>d=false}
 function place(id,slot){const[c,d]=slot.split('|');const j=S.jobs.find(x=>x.id===id);if(!j)return;j.crew=c;j.day=+d;j.status='scheduled';if(!j.trees.length)j.fixed=true;S.sel=null;S.cur=id;save();render();toast(`${j.client}: ${CREWS.find(x=>x.id===c).name}, ${DAYS[+d]}`)}
 function addLead(){
- const v=k=>((document.getElementById(k)||{}).value||'').trim(),name=v('ln'),phone=v('lp'),addr=v('la'),note=v('lt'),src=v('ls')||'Phone call';
+ const v=k=>((document.getElementById(k)||{}).value||'').trim(),name=v('ln'),phone=v('lp'),email=v('le'),addr=v('la'),note=v('lt'),src=v('ls')||'Phone call';
  if(!name||!addr){toast(!name?'Add the client name':'Add the property address');document.getElementById(!name?'ln':'la').focus();return null}
  const digits=x=>(x||'').replace(/\D/g,'').slice(-10),dup=phone&&[...S.leads,...S.jobs].find(x=>x.phone&&digits(x.phone)===digits(phone));
- const id='L'+Date.now().toString(36);S.leads.unshift({id,name,phone,addr,note,src,haz:'',lvl:0});S.leadSel=id;S.leadNew=false;save();render();
+ const id='L'+Date.now().toString(36);S.leads.unshift({id,name,phone,email,addr,note,src,haz:'',lvl:0});S.leadSel=id;S.leadNew=false;save();render();
  toast(dup?`Lead saved. Same phone as ${dup.name || dup.client}: check it's not a duplicate.`:'Lead saved');return id}
-function mkJob(lid){const l=S.leads.find(x=>x.id===lid);const n=(document.getElementById('ln')||{}).value||l.name,a=(document.getElementById('la')||{}).value||l.addr;const id='J-'+(1043+S.jobs.filter(j=>!j.fixed&&j.trees).length);S.jobs.unshift({id,client:n.trim(),addr:a.trim(),status:'draft',total:0,trees:[]});S.fq=a.trim();S.leads=S.leads.filter(x=>x.id!==lid);S.cur=id;S.ai=null;S.zoom=1;S.zc=null;go('est');toast('Estimate started. Try Find trees with AI.')}
+function mkJob(lid){const l=S.leads.find(x=>x.id===lid);const fv=(k,d)=>((document.getElementById(k)||{}).value||d||'').trim(),n=fv('ln',l.name),a=fv('la',l.addr),phone=fv('lp',l.phone),email=fv('le',l.email);const id='J-'+(1043+S.jobs.filter(j=>!j.fixed&&j.trees).length);S.jobs.unshift({id,client:n,addr:a,phone,email,status:'draft',total:0,trees:[]});S.fq=a.trim();S.leads=S.leads.filter(x=>x.id!==lid);S.cur=id;S.ai=null;S.zoom=1;S.zc=null;go('est');toast('Estimate started. Try Find trees with AI.')}
 
 // ---------- events ----------
 document.addEventListener('click',e=>{
@@ -927,6 +936,7 @@ document.addEventListener('click',e=>{
  if(t.closest('[data-newlead]')){S.leadNew=true;go('leads');setTimeout(()=>{const f=document.getElementById('ln');if(f)f.focus()},350);return}
  const nl=t.closest('[data-savelead],[data-mknew]');if(nl){const id=addLead();if(id&&nl.hasAttribute('data-mknew'))mkJob(id);return}
  if(t.closest('[data-ai]')){runAI();return}
+ if(t.closest('[data-aiwide]')){runAI(true);return}
  const ta=t.closest('[data-try-addr]');if(ta){const f=document.getElementById('fq');if(f)f.value=ta.dataset.tryAddr;findAddr(ta.dataset.tryAddr);return}
  if(t.closest('[data-capture]')){capture();return}
  if(t.closest('[data-demoprop]')){const j=job();j.useDemo=true;save();render(true);return}
@@ -939,7 +949,7 @@ document.addEventListener('click',e=>{
  const pin=t.closest('[data-tree]');if(pin&&S.view==='est'){const j=job();if(j&&j.status==='draft')treeSheet(+pin.dataset.tree);return}
  const m=t.closest('#map');if(m&&S.view==='est'){const j=job();if(!j||j.status!=='draft')return;const pt=m.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(m.getScreenCTM().inverse());const gh=t.closest('[data-ghost]');if(gh){const gg=S.ai.list[+gh.dataset.ghost];S.ai.list.splice(+gh.dataset.ghost,1);treeSheet(null,gg.x,gg.y,{species:gg.species,dbh:gg.dbh||Math.round(gg.r/3),height:gg.ht||Math.round(gg.r*.6),ai:true});return}
   const near=treesOf(j).find(g=>Math.hypot(g.x-p.x,g.y-p.y)<g.r);treeSheet(null,Math.round(p.x),Math.round(p.y),near?{species:near.species,dbh:near.dbh||Math.round(near.r/3),height:near.ht||Math.round(near.r*.6)}:{});return}
- if(t.closest('[data-send]')){const j=job();j.status='sent';save();render(true);toast('Sent by text and email to '+j.client);return}
+ if(t.closest('[data-send]')){const j=job();j.status='sent';S.clientView=true;save();render(true);const to=[j.email,j.phone].filter(Boolean).join(' and ');toast(`Demo: nothing is really sent${to?' to '+to:''}. This is the screen ${j.client} would get. Sign it to approve.`);return}
  if(t.closest('[data-client]')){S.clientView=!S.clientView;render(true);return}
  const po=t.closest('[data-pick-opt]');if(po){const j=job();const tt=j.trees[+po.dataset.pickOpt];tt.accepted=tt.accepted===false;save();render();return}
  if(t.closest('[data-clear]')){initSig();return}

@@ -18,7 +18,7 @@ Field-first business software for small US tree care companies: estimate on a re
 Live at **https://saajunaid.github.io/rigid/** once GitHub Pages is on (Settings → Pages → Deploy from a branch → `main` / `/docs`).
 
 - Start a new estimate from **Leads**, search any US address and capture real **USGS NAIP** aerial imagery (public domain).
-- **Find trees with AI** runs a simple crown detector in the browser on that image, using NAIP's near-infrared band to tell leaves from roofs, roads and water. It is a prototype: it splits some big crowns in two, can pick up hedges, misses trees in deep shade and can't tell species. The product version will use a trained model.
+- **Find trees with AI** runs a simple crown detector in the browser on that image, using NAIP's near-infrared band to tell leaves from roofs, roads and water. It only searches about 80 ft around the address (the dashed ring; "Search wider" goes to about 200 ft) and suggests at most 15 trees. It is a prototype: NAIP is 30–60 cm per pixel and can be several years old, so it splits some big crowns in two, can pick up hedges and shrubs, misses trees in deep shade and can't tell species. The product version will use a trained model and sharper imagery.
 - Everything else (proposals, schedule, crew app, invoices, reports) runs on sample data in the browser. Nothing is sent to a server except the address search (OpenStreetMap Nominatim) and imagery requests (USGS).
 - **Use the demo property** works with no network.
 
