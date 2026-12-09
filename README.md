@@ -24,7 +24,7 @@ Live at **https://saajunaid.github.io/rigid/** once GitHub Pages is on (Settings
 
 ## Test-user pre-survey
 
-Send test users **https://saajunaid.github.io/rigid/?beta**. They answer a 6-minute survey about their current tools, then see what to try and go into the demo. The plain link (no `?beta`) skips the survey, for investor meetings. Add `?survey` to show it again in a browser that already answered.
+Send test users **https://saajunaid.github.io/rigid/?beta**. They answer a 2-minute, 8-question survey about their current tools, then see what to try and go into the demo. The plain link (no `?beta`) skips the survey, for investor meetings. Add `?survey` to show it again in a browser that already answered.
 
 Answers go to a Google Sheet through a small Apps Script web app:
 1. Follow the setup steps at the top of `demo-src/survey-to-sheet.gs`.

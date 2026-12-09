@@ -1034,48 +1034,26 @@ const scale=(name,lo,hi,from,to)=>`<div class="sv-ch sv-scale">${Array.from({len
 const q=(label,body,req,hint)=>`<div class="sv-q"><div class="sv-l">${esc(label)}${req?' <span class="sv-req" aria-hidden="true">*</span>':''}${hint?`<small>${esc(hint)}</small>`:''}</div>${body}</div>`;
 const txt=(name,ph,req)=>`<textarea class="in" name="${name}" placeholder="${esc(ph||'')}" ${req?'required':''}></textarea>`;
 const line=(name,ph,type)=>`<input class="in" name="${name}" type="${type||'text'}" placeholder="${esc(ph||'')}" autocomplete="off">`;
-const REQUIRED=['role','size','tools','tool_name','cant_live_without','dislikes','switch_trigger','must_work'];
+const REQUIRED=['role','size','tool_name','cant_live_without','dislikes','switch_trigger','must_work'];
 
 const html=`<div class="sv" id="sv" role="dialog" aria-modal="true" aria-labelledby="sv-h"><div class="sv-in">
  <div class="sv-top"><div class="mark">${window.RIGID_LOGO||''}</div><b>Rigid</b></div>
- <div class="sub" style="margin:0">Before you try the app · about 6 minutes</div>
+ <div class="sub" style="margin:0">Before you try the app · about 2 minutes</div>
  <h1 id="sv-h">Tell us how you run jobs today.</h1>
  <p class="sub">We're building Rigid for arborists and their crews. Your answers shape what we build first. Then you'll try the app: it runs on sample data, so you can't break anything.</p>
  <form id="svf" novalidate>
  <div class="sv-bar" aria-hidden="true"><i id="svbar"></i></div>
- <div class="card"><h2>About you and your business</h2>
+ <div class="card">
   ${q('What do you do?',chips('role',['Owner / estimator','Office / admin','Crew lead / foreman','Climber / groundie','Consulting arborist','Other']),1)}
   ${q('How many people work in the business, including you?',chips('size',['Just me','2–5','6–15','16–50','51+']),1)}
-  ${q('What work do you do?',chips('work_mix',['Residential','Commercial / HOA','Municipal / utility','Storm work','Plant health care','Land clearing'],1),0,'Pick all that apply')}
-  ${q('Which state do you mostly work in?',line('state','e.g. Florida'))}
- </div>
- <div class="card"><h2>Your current tools</h2>
-  ${q('What do you use today to run jobs?',chips('tools',['ArborNote','SingleOps / Granum','Arborgold','Jobber','Housecall Pro','ServiceTitan','QuickBooks only','Spreadsheets','Paper / whiteboard','Texts and phone','Other'],1),1,'Pick all that apply')}
-  ${q('What is the name of your main tool?',line('tool_name','e.g. ArborNote, or "paper and QuickBooks"'),1)}
-  ${q('How long have you used it?',chips('tool_years',['Under 1 year','1–3 years','3–5 years','5+ years']))}
-  ${q('Roughly what does it cost per month, all users included?',chips('tool_cost',['Nothing','Under $50','$50–150','$150–400','$400+','Not sure']))}
-  ${q('Which features could you not live without?',txt('cant_live_without','The things you\'d refuse to give up',1),1)}
-  ${q('What don\'t you like about it?',txt('dislikes','Slow, clunky, missing on the phone, costs too much…',1),1)}
-  ${q('What is missing from it?',txt('missing','Things you wish it did'))}
-  ${q('Think of the last estimate you gave. How did you do it, start to finish?',txt('last_estimate','Where you were, what you used, how long it took, how the client got it'),0,'Real examples help us more than wish lists')}
-  ${q('In the last month, has a job gone wrong because of your tools?',txt('last_failure','e.g. lost notes, wrong address, double-booked crew, invoice never sent'))}
-  ${q('How happy are you with your current setup?',scale('satisfaction',1,5,'Very unhappy','Very happy'))}
- </div>
- <div class="card"><h2>A new tool</h2>
-  ${q('What is the one thing that would make you move to a new tool?',txt('switch_trigger','',1),1)}
-  ${q('What must work without fail, every time?',chips('must_work',['Estimates on my phone','Works with no signal','Satellite map of the property','Client signs on their phone','Scheduling crews','Crew app with work orders','Photos before / after','Invoices and card payments','QuickBooks sync','Reports'],1),1,'Pick up to 5')}
-  ${q('What should it do better than what you use now?',txt('do_better',''))}
-  ${q('What do you expect from a new tool in the first month?',txt('expectations','e.g. my crew uses it without training, my price list is set up for me'))}
-  ${q('What would stop you switching?',chips('barriers',['Moving my data','Training my crew','Price','Locked into a contract','No time to set it up','My crew won\'t use it','Nothing'],1),0,'Pick all that apply')}
-  ${q('What would you pay per month for a tool that did all this well?',chips('price_wtp',['Under $50','$50–100','$100–200','$200–400','$400+','Depends']))}
-  ${q('What phone does your crew carry in the field?',chips('device',['iPhone','Android','Mix of both','Tablet']))}
-  ${q('How often do you lose signal on jobs?',chips('signal',['Most days','Weekly','Rarely','Never']))}
- </div>
- <div class="card"><h2>Staying in touch (optional)</h2>
-  <div class="two">${q('Name',line('name','First name is fine'))}${q('Email or phone',line('contact','So we can follow up'))}</div>
-  ${q('Can we call you for a 20-minute follow-up?',chips('followup',['Yes','No']))}
+  ${q('What do you use today to run jobs?',line('tool_name','e.g. ArborNote, Jobber, or "paper and QuickBooks"'),1)}
+  ${q('Which feature of it could you not live without?',txt('cant_live_without','',1),1)}
+  ${q('What frustrates you most about it?',txt('dislikes','Slow, clunky, bad on the phone, costs too much…',1),1)}
+  ${q('What is the one thing that would make you switch to a new tool?',txt('switch_trigger','',1),1)}
+  ${q('What must work without fail, every time?',chips('must_work',['Estimates on my phone','Works with no signal','Satellite map of the property','Client signs on their phone','Scheduling crews','Crew app with work orders','Photos before / after','Invoices and card payments','QuickBooks sync'],1),1,'Pick up to 3')}
+  ${q('Email or phone, if we can call you for 15 minutes (optional)',line('contact',''))}
   <div class="sv-hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
-  <p class="sv-foot">We use your answers only to build Rigid. Your name and contact stay private and are never sold or shared.</p>
+  <p class="sv-foot">We use your answers only to build Rigid. Your contact details stay private and are never sold or shared.</p>
  </div>
  <div class="sv-err" id="sverr" role="alert"></div>
  <button class="btn vis" type="submit" style="width:100%;margin-top:10px;min-height:52px;font-size:16px">Send answers and try Rigid →</button>
@@ -1089,7 +1067,7 @@ const answers=()=>{const o={};const fd=new FormData(f);for(const[k,v]of fd.entri
  f.querySelectorAll('input[type=checkbox]').forEach(c=>{if(o[c.name]!==undefined&&!Array.isArray(o[c.name]))o[c.name]=[o[c.name]]});return o};
 const progress=()=>{const a=answers();const n=REQUIRED.filter(k=>a[k]!==undefined).length;bar.style.width=Math.round(n/REQUIRED.length*100)+'%'};
 f.addEventListener('input',progress);f.addEventListener('change',e=>{
- if(e.target.name==='must_work'){const on=f.querySelectorAll('input[name=must_work]:checked');if(on.length>5){e.target.checked=false;err.textContent='Pick up to 5 must-haves.'}else err.textContent=''}
+ if(e.target.name==='must_work'){const on=f.querySelectorAll('input[name=must_work]:checked');if(on.length>3){e.target.checked=false;err.textContent='Pick up to 3 must-haves.'}else err.textContent=''}
  progress()});
 f.addEventListener('submit',e=>{
  e.preventDefault();e.stopPropagation();
@@ -1097,7 +1075,7 @@ f.addEventListener('submit',e=>{
  if(a.website)return; // bot
  const miss=REQUIRED.filter(k=>a[k]===undefined);
  if(miss.length){const el=f.querySelector(`[name="${miss[0]}"]`);const box=el&&el.closest('.sv-q');err.textContent=`Please answer the ${miss.length} question${miss.length>1?'s':''} marked *.`;if(box){box.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{(box.querySelector('textarea,input[type=text]')||el).focus({preventScroll:true})},400)}return}
- const rec={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)),submitted_at:new Date().toISOString(),survey:'pre-test-v1',user_agent:navigator.userAgent,screen:`${screen.width}x${screen.height}`,answers:a};
+ const rec={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)),submitted_at:new Date().toISOString(),survey:'pre-test-v2',user_agent:navigator.userAgent,screen:`${screen.width}x${screen.height}`,answers:a};
  const q=store.get(QUEUE,[]);q.push(rec);store.set(QUEUE,q);store.set(DONE,true);flush();
  thanks();
 });
